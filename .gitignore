@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+*.spec
+tmp/
+.env
+
+# Korean blog post and video production files live next to the code but are not published
+/blog.md
+/소개영상/

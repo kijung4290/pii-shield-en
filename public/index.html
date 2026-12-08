@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PII Shield EN · De-identification Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234c1ed5'/%3E%3Cpath d='M16 5.5L8.5 8.6V15.4C8.5 20.5 11.7 24.8 16 26.5C20.3 24.8 23.5 20.5 23.5 15.4V8.6L16 5.5Z' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M12.5 16L15 18.5L20 13.5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5L4.5 5.6V11.8C4.5 16.5 7.7 20.6 12 22C16.3 20.6 19.5 16.5 19.5 11.8V5.6L12 2.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M9 12L11.2 14.2L15.4 9.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">PII Shield</span>
+        <span id="versionTag" class="version-chip mono">v1.0.0</span>
+      </div>
+
+      <nav class="main-nav" role="tablist" aria-label="Switch workspace">
+        <button class="nav-tab is-active" data-tab="workbench" role="tab" aria-selected="true">Redact</button>
+        <button class="nav-tab" data-tab="restore" role="tab" aria-selected="false">Restore</button>
+      </nav>
+
+      <div class="topbar-status">
+        <div id="privacyPill" class="privacy-pill is-local" title="Every file is processed in this PC's memory only and is never uploaded.">
+          <span class="pulse-dot"></span>
+          <span id="privacyPillText">Local only · nothing uploaded</span>
+        </div>
+        <span id="ocrStatusBadge" class="status-chip" title="Free local English OCR for images and scanned PDFs">Checking OCR</span>
+        <button id="updateCheckBtn" class="btn btn-subtle btn-xs" type="button" title="Check GitHub for a newer version">
+          <span id="updateBtnLabel">Check for updates</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Update banner (shown when GitHub has a newer release) -->
+  <div id="updateBanner" class="update-banner hidden">
+    <div class="update-banner-inner">
+      <div class="update-banner-text">
+        <span class="pill pill-violet">Live update</span>
+        <strong id="updateBannerTitle">A new version is available</strong>
+        <span id="updateBannerDesc" class="hint-text"></span>
+      </div>
+      <div class="update-banner-actions">
+        <button id="installUpdateBtn" class="btn btn-primary btn-xs" type="button">Install update now</button>
+        <a id="releasePageLink" class="btn btn-outline btn-xs" href="#" target="_blank" rel="noopener noreferrer">Release notes ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <main class="shell">
+    <!-- ── Tab 1: redaction workbench ─────────────────────────────────────── -->
+    <section id="tab-workbench" class="tab-panel is-active">
+      <div class="workbench">
+        <!-- Left control rail -->
+        <aside class="rail">
+          <!-- 1. Input -->
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Add a document</h2>
+              <div class="segmented segmented-sm" role="group" aria-label="Input method">
+                <button class="seg-btn is-active" id="inputModeFile" type="button">File</button>
+                <button class="seg-btn" id="inputModeText" type="button">Paste text</button>
+              </div>
+            </div>
+
+            <div id="fileInputPane">
+              <label id="dropZone" class="dropzone" for="fileInput">
+                <input id="fileInput" type="file" accept=".txt,.md,.json,.csv,.xlsx,.docx,.hwpx,.pdf,.png,.jpg,.jpeg,.webp" hidden />
+                <div class="dropzone-icon" aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 16V4M12 4L7.5 8.5M12 4L16.5 8.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M4 16.5V18C4 19.1 4.9 20 6 20H18C19.1 20 20 19.1 20 18V16.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <p class="dropzone-title">Drop a file here or click</p>
+                <p class="dropzone-sub">PDF · Photos (OCR) · XLSX · CSV · DOCX · TXT · JSON</p>
+              </label>
+
+              <div id="uploadedFileChip" class="file-chip hidden">
+                <div class="file-chip-info">
+                  <span id="uploadedFileExt" class="ext-badge">PDF</span>
+                  <div class="file-chip-meta">
+                    <strong id="uploadedFileName">File name</strong>
+                    <span id="uploadedFileSize">0 KB</span>
+                  </div>
+                </div>
+                <button id="clearSessionBtn" class="btn-icon" type="button" title="Wipe this file from memory now">✕</button>
+              </div>
+            </div>
+
+            <div id="textInputPane" class="hidden">
+              <textarea id="sourceTextarea" class="source-textarea" rows="6" placeholder="Paste a case note, letter, roster, JSON… anything that contains personal information."></textarea>
+              <div class="text-actions">
+                <span class="hint-text">Analyzed in this PC's memory only</span>
+                <button id="analyzeTextBtn" class="btn btn-primary btn-sm" type="button">Find PII</button>
+              </div>
+            </div>
+
+            <div class="sample-bar">
+              <span class="sample-label">Try a fictional example</span>
+              <div class="sample-chips" id="sampleChips"></div>
+            </div>
+          </div>
+
+          <!-- 2. Output mode & masking style -->
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Output · Masking style</h2>
+              <span class="mono-badge">task=pii</span>
+            </div>
+
+            <div class="field">
+              <div class="segmented" id="modeControl" role="group" aria-label="PII output mode">
+                <button class="seg-btn" data-mode="redact" type="button">Redact<span class="seg-sub">redact</span></button>
+                <button class="seg-btn" data-mode="show" type="button">List only<span class="seg-sub">show</span></button>
+                <button class="seg-btn is-active" data-mode="both" type="button">Both<span class="seg-sub">both</span></button>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="style-grid" id="styleControl">
+                <button class="style-chip is-active" data-style="tag" type="button">
+                  <span class="mono">[PERSON_1]</span>
+                  <small>Type tag</small>
+                </button>
+                <button class="style-chip" data-style="block" type="button">
+                  <span class="mono">███</span>
+                  <small>Redaction bar</small>
+                </button>
+                <button class="style-chip" data-style="asterisk" type="button">
+                  <span class="mono">***</span>
+                  <small>Asterisks</small>
+                </button>
+                <button class="style-chip" data-style="partial" type="button">
+                  <span class="mono">***-**-6789</span>
+                  <small>Partial (last 4)</small>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Engine -->
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Detection engine</h2>
+            </div>
+
+            <div class="engine-list" id="engineControl">
+              <label class="engine-option is-selected">
+                <input type="radio" name="engine" value="fast" checked />
+                <div class="engine-body">
+                  <div class="engine-top">
+                    <strong>Local rules engine + free OCR</strong>
+                    <span class="pill pill-green">Free · default</span>
+                  </div>
+                  <p>Patterns, context words and table headers + English OCR for photos and scans. Nothing leaves this PC.</p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- 4. Categories & bulk rules -->
+          <details class="card accordion">
+            <summary class="accordion-head">
+              <span class="card-title">Categories · Word rules</span>
+              <span id="activeCatCount" class="mono-badge">12/12</span>
+            </summary>
+            <div class="accordion-body">
+              <div class="cat-grid" id="categoryGrid"></div>
+              <div class="field">
+                <label class="field-label" for="customTermsInput">Always redact (comma or new line)</label>
+                <textarea id="customTermsInput" class="input textarea-sm" rows="2" placeholder="e.g. Evergreen Terrace, a nickname"></textarea>
+              </div>
+              <div class="field">
+                <label class="field-label" for="allowTermsInput">Never redact (allow list)</label>
+                <textarea id="allowTermsInput" class="input textarea-sm" rows="2" placeholder="e.g. staff names, the agency's main number"></textarea>
+              </div>
+              <button id="applyRulesBtn" class="btn btn-outline btn-sm btn-full" type="button">Re-apply rules</button>
+            </div>
+          </details>
+        </aside>
+
+        <!-- Right review studio -->
+        <section class="stage">
+          <!-- Command bar -->
+          <div class="stage-bar">
+            <div class="metrics">
+              <div class="metric">
+                <span class="metric-label">Found</span>
+                <strong id="metricTotal" class="metric-val mono">0</strong>
+              </div>
+              <div class="metric-sep"></div>
+              <div class="metric">
+                <span class="metric-label">Masked</span>
+                <strong id="metricActive" class="metric-val mono is-brand">0</strong>
+              </div>
+              <div class="metric-sep"></div>
+              <div class="metric">
+                <span class="metric-label">Manual</span>
+                <strong id="metricManual" class="metric-val mono is-navy">0</strong>
+              </div>
+              <div class="metric-sep"></div>
+              <div class="metric">
+                <span class="metric-label">Unmasked</span>
+                <strong id="metricExcluded" class="metric-val mono is-muted">0</strong>
+              </div>
+              <span id="engineBadge" class="engine-chip hidden">Local rules engine</span>
+            </div>
+
+            <div class="stage-actions">
+              <button id="undoBtn" class="btn btn-subtle btn-sm" type="button" disabled title="Undo the last mask/unmask (Ctrl+Z)">↶ Undo</button>
+              <button id="copyResultBtn" class="btn btn-outline btn-sm" type="button" disabled>Copy result</button>
+              <button id="downloadMappingBtn" class="btn btn-outline btn-sm" type="button" disabled>Mapping JSON</button>
+              <button id="downloadFileBtn" class="btn btn-primary btn-sm" type="button" disabled>Save masked file</button>
+            </div>
+          </div>
+
+          <div id="noticeBanner" class="alert alert-info hidden"></div>
+
+          <!-- Live processing view (upload · OCR · analysis) -->
+          <div id="processingStage" class="processing-stage hidden" role="status" aria-live="polite">
+            <div class="scanner-doc" aria-hidden="true">
+              <div class="scanner-beam"></div>
+              <div class="scanner-line w-55"></div>
+              <div class="scanner-line w-90"></div>
+              <div class="scanner-line w-78"></div>
+              <div class="scanner-line w-85"></div>
+              <div class="scanner-line w-65"></div>
+            </div>
+            <div class="processing-body">
+              <div class="processing-head">
+                <span class="spinner" aria-hidden="true"></span>
+                <h3 id="processingTitle">Analyzing your document safely…</h3>
+                <span id="processingTimer" class="mono-badge">0.0s</span>
+              </div>
+              <p id="processingFileMeta" class="processing-meta">Preparing file</p>
+              <ol class="progress-steps" id="progressSteps">
+                <li data-step="1" class="is-active"><span class="step-dot"></span><span>Reading the file and its format</span></li>
+                <li data-step="2"><span class="step-dot"></span><span>Free local English OCR: text and positions</span></li>
+                <li data-step="3"><span class="step-dot"></span><span>Finding PII and building the masked preview</span></li>
+              </ol>
+              <div class="progress-track"><div id="progressBarFill" class="progress-fill"></div></div>
+            </div>
+          </div>
+
+          <!-- Empty state -->
+          <div id="emptyStage" class="empty-stage">
+            <div class="empty-visual" aria-hidden="true">
+              <div class="empty-doc">
+                <div class="empty-line w-60"></div>
+                <div class="empty-line w-90"><span class="empty-redact"></span></div>
+                <div class="empty-line w-75"><span class="empty-redact short"></span></div>
+                <div class="empty-line w-85"></div>
+              </div>
+            </div>
+            <h3>Add a document and PII Shield finds and masks personal information</h3>
+            <p>Anything the machine found can be <strong>unmasked with one click</strong>, and anything it missed can be covered by <strong>dragging over the text or drawing a box on the image</strong>.</p>
+            <div class="empty-cta">
+              <button id="emptySampleBtn" class="btn btn-primary" type="button">Try the fictional case note</button>
+              <button id="emptyUploadBtn" class="btn btn-outline" type="button">Upload from this PC</button>
+            </div>
+            <div class="feature-hints">
+              <span><strong>Click</strong> unmask / re-mask a detection</span>
+              <span><strong>Drag text</strong> mask anything that was missed</span>
+              <span><strong>Drag on image</strong> black out signatures and photos</span>
+            </div>
+          </div>
+
+          <!-- Result workspace -->
+          <div id="resultWorkspace" class="result-workspace hidden">
+            <!-- PDF / image permanent redaction & manual boxes -->
+            <div id="pdfPreviewCard" class="card pdf-card hidden">
+              <div class="card-head">
+                <div>
+                  <h3 id="visualPreviewTitle" class="card-title">Permanent redaction preview</h3>
+                  <p id="visualPreviewSub" class="card-sub">Drag on the redacted page on the right to black out any area by hand.</p>
+                </div>
+                <div class="visual-toolbar">
+                  <select id="drawBoxCategory" class="draw-select" aria-label="Manual box type" title="Type for boxes you draw">
+                    <option value="custom">Area</option>
+                    <option value="signature">Signature / stamp</option>
+                    <option value="private_person">Name</option>
+                    <option value="private_address">Address</option>
+                    <option value="private_phone">Phone</option>
+                    <option value="ssn">SSN / National ID</option>
+                    <option value="account_number">Bank account</option>
+                  </select>
+                  <button id="drawBoxToggleBtn" class="btn btn-draw btn-sm" type="button" aria-pressed="false">
+                    <span class="draw-icon">▭</span>
+                    <span id="drawBoxBtnLabel">Draw boxes</span>
+                  </button>
+                  <button id="clearManualBoxesBtn" class="btn btn-subtle btn-xs hidden" type="button">Clear manual boxes</button>
+                  <div class="segmented segmented-sm" id="pdfCompareToggle">
+                    <button class="seg-btn is-active" data-view="split" type="button">Original · Redacted</button>
+                    <button class="seg-btn" data-view="redacted" type="button">Redacted only</button>
+                  </div>
+                </div>
+              </div>
+              <div id="drawBoxHint" class="draw-hint hidden">
+                <strong>Draw mode is on:</strong> drag over anything you want hidden (signatures, stamps, photos, handwriting) on the <strong>Redacted</strong> page. Hover a box and press <code>✕</code> to delete it.
+              </div>
+              <div id="pdfPreviewGrid" class="pdf-preview-grid"></div>
+            </div>
+
+            <!-- Interactive review + result panels -->
+            <div id="splitPanels" class="split-panels">
+              <!-- Review (click = unmask · drag = mask by hand) -->
+              <div id="inspectPane" class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h3 class="panel-title">Review <span class="tip-pill">click = unmask · drag = mask</span></h3>
+                    <span class="panel-hint">Click a highlight to unmask it, or drag over plain text to mask it yourself</span>
+                  </div>
+                  <div class="panel-tools">
+                    <button id="enableAllBtn" class="btn-link" type="button">Mask all</button>
+                    <button id="disableAllBtn" class="btn-link" type="button">Unmask all</button>
+                  </div>
+                </div>
+                <div id="categoryLegend" class="legend-strip"></div>
+                <div id="annotatedViewer" class="doc-viewer"></div>
+              </div>
+
+              <!-- Masked result (redact / both) -->
+              <div id="maskedPane" class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h3 class="panel-title">Masked result <span class="mono-inline">redact</span></h3>
+                    <span class="panel-hint">De-identified text, ready to share, summarize with AI or attach</span>
+                  </div>
+                  <button id="sendToRestoreBtn" class="btn-link" type="button">Send to Restore →</button>
+                </div>
+                <pre id="maskedOutput" class="doc-viewer mono-doc"></pre>
+              </div>
+            </div>
+
+            <!-- Detections & mapping table (show / both) -->
+            <div id="tablePane" class="panel table-panel">
+              <div class="panel-head">
+                <div>
+                  <h3 class="panel-title">Detections and manual masks <span class="mono-inline">show</span></h3>
+                  <span class="panel-hint">Unmask machine detections, or edit and delete the ones you added</span>
+                </div>
+                <button id="exportCsvMappingBtn" class="btn btn-subtle btn-xs" type="button">Mapping CSV</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th style="width:94px;">Status</th>
+                      <th style="width:128px;">Type</th>
+                      <th>Original</th>
+                      <th>Replacement</th>
+                      <th style="width:100px;">Source</th>
+                      <th style="width:96px;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="entityTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ── Tab 2: restore (reverse mapping) ────────────────────────────────── -->
+    <section id="tab-restore" class="tab-panel">
+      <div class="restore-wrap">
+        <div class="restore-head">
+          <h2>Restore originals (local reverse mapping)</h2>
+          <p>Summarize or rewrite the de-identified text with any outside AI, then paste its answer and your mapping JSON here. The real names and details come back on this PC only.</p>
+        </div>
+
+        <div class="restore-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <h3 class="panel-title">1. Masked text</h3>
+            </div>
+            <textarea id="restoreMaskedInput" class="restore-textarea mono" placeholder="[PERSON_1] lives at [ADDRESS_1] and..."></textarea>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3 class="panel-title">2. Mapping JSON</h3>
+              <label class="btn-link" for="mappingFileUpload" style="cursor:pointer;">Load JSON file</label>
+              <input id="mappingFileUpload" type="file" accept=".json" hidden />
+            </div>
+            <textarea id="restoreMappingInput" class="restore-textarea mono" placeholder='[{"token": "[PERSON_1]", "original": "Robert Miller"}]'></textarea>
+          </div>
+        </div>
+
+        <div class="restore-action-bar">
+          <button id="runRestoreBtn" class="btn btn-primary" type="button">Restore locally</button>
+          <button id="copyRestoredBtn" class="btn btn-outline" type="button" disabled>Copy restored text</button>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h3 class="panel-title">Restored text</h3>
+          </div>
+          <pre id="restoredOutput" class="doc-viewer">Press Restore and the result appears here.</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating toolbar shown after dragging over text -->
+  <div id="selectionPopover" class="selection-popover hidden" role="dialog" aria-label="Mask the selected text">
+    <span id="selectionPreview" class="sel-preview">Selected</span>
+    <select id="selectionCategory" class="sel-select" aria-label="PII type">
+      <option value="custom">Custom</option>
+      <option value="private_person">Name</option>
+      <option value="private_address">Address</option>
+      <option value="private_phone">Phone</option>
+      <option value="ssn">SSN / National ID</option>
+      <option value="account_number">Bank account</option>
+    </select>
+    <input id="selectionReplacement" type="text" class="sel-input mono" placeholder="Replacement (blank = auto)" aria-label="Custom replacement" />
+    <button id="applyManualMaskBtn" class="btn btn-primary btn-xs" type="button">Mask</button>
+    <button id="closePopoverBtn" class="sel-close" type="button" aria-label="Close">✕</button>
+  </div>
+
+  <!-- Popover shown right after drawing a box on an image / PDF -->
+  <div id="boxEditPopover" class="box-popover hidden" role="dialog" aria-label="Manual box settings">
+    <div class="box-popover-head">
+      <strong>Manual mask</strong>
+      <span class="pill pill-navy">Manual</span>
+    </div>
+    <div class="box-popover-grid">
+      <label class="box-field">
+        <span>Original (auto-read · editable)</span>
+        <input id="boxOriginalInput" type="text" class="input input-xs mono" placeholder="Original text or description" />
+      </label>
+      <label class="box-field">
+        <span>Type</span>
+        <select id="boxCategoryInput" class="input input-xs">
+          <option value="custom">Area</option>
+          <option value="signature">Signature / stamp</option>
+          <option value="private_person">Name</option>
+          <option value="private_address">Address</option>
+          <option value="private_phone">Phone</option>
+          <option value="ssn">SSN / National ID</option>
+          <option value="account_number">Bank account</option>
+        </select>
+      </label>
+      <label class="box-field">
+        <span>Replacement</span>
+        <input id="boxReplacementInput" type="text" class="input input-xs mono" placeholder="e.g. [SIGNATURE_1] or ███" />
+      </label>
+    </div>
+    <div class="box-popover-actions">
+      <button id="cancelBoxEditBtn" class="btn btn-subtle btn-xs" type="button">Cancel</button>
+      <button id="saveBoxEditBtn" class="btn btn-primary btn-xs" type="button">Apply</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
