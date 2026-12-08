@@ -63,6 +63,23 @@ class TestPiiEngine(unittest.TestCase):
         self.assertIn("heating costs", masked)
         self.assertIn("Date of visit: 2026-11-30", masked)
 
+    def test_unmask_survives_a_later_manual_mask(self) -> None:
+        # Regression: unmask state was keyed by list index, so adding a manual mask earlier in
+        # the text moved the "unmask" onto a different detection (an address became visible).
+        note = next(s for s in SAMPLES if s["id"] == "intake")["text"]
+        first = analyze_and_mask(note)
+        staff = next(e for e in first["entities"] if e["text"] == "Jordan Lee")
+        start = note.index("heating costs")
+        second = analyze_and_mask(
+            note,
+            disabled_span_ids=[staff["id"]],
+            manual_spans=[{"start": start, "end": start + len("heating costs"), "category": "custom"}],
+        )
+        masked = second["masked_text"]
+        self.assertIn("Prepared by: Jordan Lee", masked)
+        self.assertNotIn("742 Evergreen Terrace", masked)
+        self.assertEqual(second["summary"]["excluded"], 1)
+
     def test_form_label_on_previous_line(self) -> None:
         text = "Applicant name:\nRobert J. Miller\nPhone:\n(555) 010-2345\nName:\nPhone: none"
         masked = analyze_and_mask(text)["masked_text"]

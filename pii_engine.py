@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 
 # Standard category metadata (1:1 with UI badges, filters and tag names)
@@ -514,7 +514,7 @@ def analyze_and_mask(
     enabled_categories: Optional[List[str]] = None,
     custom_terms: Optional[List[str]] = None,
     allow_terms: Optional[List[str]] = None,
-    disabled_span_ids: Optional[List[int]] = None,
+    disabled_span_ids: Optional[List[Union[int, str]]] = None,
     manual_spans: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
@@ -551,14 +551,17 @@ def analyze_and_mask(
                 )
 
     merged = merge_spans(spans, allow_terms=allow_terms)
-    disabled_set = set(disabled_span_ids or [])
+    # Span IDs are their text position ("start-end"), not their list index: adding a manual
+    # mask earlier in the text must never shift an "unmask" onto a different detection.
+    disabled_set = {str(x) for x in (disabled_span_ids or [])}
 
     # Same (category, value) → same token, so the masked text stays coherent
     cat_counters: Dict[str, int] = {}
     value_to_replacement: Dict[Tuple[str, str], str] = {}
     entities: List[Dict[str, Any]] = []
 
-    for idx, sp in enumerate(merged):
+    for sp in merged:
+        span_id = f"{sp.start}-{sp.end}"
         if sp.custom_replacement:
             replacement = sp.custom_replacement
         else:
@@ -572,7 +575,7 @@ def analyze_and_mask(
         meta = CATEGORY_META.get(sp.category, {"label": sp.category, "tag": "REDACTED", "color": "custom"})
         entities.append(
             {
-                "id": idx,
+                "id": span_id,
                 "start": sp.start,
                 "end": sp.end,
                 "text": sp.text,
@@ -582,7 +585,7 @@ def analyze_and_mask(
                 "replacement": replacement,
                 "source": sp.source,
                 "confidence": sp.confidence,
-                "active": idx not in disabled_set,
+                "active": span_id not in disabled_set,
             }
         )
 

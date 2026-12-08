@@ -15,7 +15,7 @@ import time
 import urllib.parse
 import uuid
 import webbrowser
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -118,7 +118,7 @@ class TextAnalyzeRequest(BaseModel):
     enabled_categories: Optional[List[str]] = None
     custom_terms: Optional[List[str]] = None
     allow_terms: Optional[List[str]] = None
-    disabled_span_ids: Optional[List[int]] = None
+    disabled_span_ids: Optional[List[Union[int, str]]] = None
     manual_spans: Optional[List[Dict[str, Any]]] = None
 
 
@@ -129,7 +129,7 @@ class SessionReanalyzeRequest(BaseModel):
     enabled_categories: Optional[List[str]] = None
     custom_terms: Optional[List[str]] = None
     allow_terms: Optional[List[str]] = None
-    disabled_span_ids: Optional[List[int]] = None
+    disabled_span_ids: Optional[List[Union[int, str]]] = None
     manual_spans: Optional[List[Dict[str, Any]]] = None
     manual_boxes: Optional[List[Dict[str, Any]]] = None
 

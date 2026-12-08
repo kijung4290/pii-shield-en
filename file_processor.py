@@ -16,7 +16,7 @@ import json
 import os
 import re
 import zipfile
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 import xml.etree.ElementTree as ET
 
 from ocr_engine import (
@@ -119,7 +119,7 @@ def _analyze_with_table_hints(
     enabled_categories: Optional[List[str]],
     custom_terms: Optional[List[str]],
     allow_terms: Optional[List[str]],
-    disabled_span_ids: Optional[List[int]],
+    disabled_span_ids: Optional[List[Union[int, str]]],
     manual_spans: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     merged_custom = list(custom_terms or [])
@@ -449,7 +449,7 @@ def analyze_document(
     enabled_categories: Optional[List[str]] = None,
     custom_terms: Optional[List[str]] = None,
     allow_terms: Optional[List[str]] = None,
-    disabled_span_ids: Optional[List[int]] = None,
+    disabled_span_ids: Optional[List[Union[int, str]]] = None,
     extracted_cache: Optional[Dict[str, Any]] = None,
     manual_spans: Optional[List[Dict[str, Any]]] = None,
     manual_boxes: Optional[List[Dict[str, Any]]] = None,

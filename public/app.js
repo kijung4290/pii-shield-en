@@ -1112,7 +1112,7 @@ function renderAnnotatedText(text, entities) {
       if (el.dataset.manual === "1") {
         removeManualSpan(Number(el.dataset.start), Number(el.dataset.end));
       } else {
-        toggleSpan(Number(el.dataset.spanId));
+        toggleSpan(el.dataset.spanId);
       }
     });
   });
@@ -1205,7 +1205,7 @@ function renderEntityTable(entities) {
   tbody.innerHTML = entityRows.concat(boxRows).join("");
 
   tbody.querySelectorAll(".tbl-toggle").forEach((btn) => {
-    btn.addEventListener("click", () => toggleSpan(Number(btn.dataset.spanId)));
+    btn.addEventListener("click", () => toggleSpan(btn.dataset.spanId));
   });
   tbody.querySelectorAll(".tbl-del-manual").forEach((btn) => {
     btn.addEventListener("click", () => removeManualSpan(Number(btn.dataset.start), Number(btn.dataset.end)));
